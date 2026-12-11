@@ -114,12 +114,12 @@ $query = mysqli_query($koneksi, "SELECT * FROM kategori ORDER BY nama_kategori A
         <div class="sidebar-desc">Management System</div>
 
         <div class="menu-title">Menu Utama</div>
-
+      
         <nav>
             <a href="index.php" class="menu">▦ &nbsp; Dashboard</a>
-            <a href="index.php" class="menu">▤ &nbsp; Data Barang</a>
-            <a href="tambah.php" class="menu active">＋ &nbsp; Tambah Barang</a>
-            <a href="stok.php" class="menu">⇅ &nbsp; Atur Stok</a>
+            <a href="data_barang.php" class="menu active">▤ &nbsp; Data Barang</a>
+            <a href="laporan_keuangan.php" class="menu">▣ &nbsp; Laporan Keuangan</a>
+            <a href="riwayat_stok.php" class="menu">▤ &nbsp; Riwayat Stok</a>
         </nav>
 
         <div class="sidebar-footer">
@@ -181,21 +181,6 @@ $query = mysqli_query($koneksi, "SELECT * FROM kategori ORDER BY nama_kategori A
                         </select>
                     </div>
 
-
-                    <div class="form-group">
-                        <label>Satuan</label>
-
-                        <select name="satuan" required>
-                            <option value="">Pilih satuan</option>
-                            <option value="pcs">Pcs</option>
-                            <option value="botol">Botol</option>
-                            <option value="bungkus">Bungkus</option>
-                            <option value="pack">Pack</option>
-                            <option value="lembar">Lembar</option>
-                        </select>
-                    </div>
-
-
                     <div class="form-group">
                         <label>Harga Beli (Rp)</label>
                         <input
@@ -228,6 +213,15 @@ $query = mysqli_query($koneksi, "SELECT * FROM kategori ORDER BY nama_kategori A
                             placeholder="Masukkan jumlah stok"
                             min="0"
                             required
+                        >
+                    </div>
+
+                    <div class="form-group full">
+                        <label>Keterangan Stok Awal</label>
+                        <input
+                            type="text"
+                            name="keterangan"
+                            placeholder="Contoh: Pembelian dari Toko Grosir ABC"
                         >
                     </div>
 

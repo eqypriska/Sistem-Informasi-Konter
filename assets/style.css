@@ -390,3 +390,34 @@ tbody tr:hover {
     opacity: 0.35;
     cursor: not-allowed;
 }
+
+/* Menu sidebar */
+.sidebar nav .menu {
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 12px 15px;
+    border-radius: 8px;
+    color: #b8c3d4;
+    text-decoration: none;
+    transition: 0.2s;
+}
+
+/* Efek saat mouse diarahkan */
+.sidebar nav .menu:hover {
+    background: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+}
+
+/* Penanda menu yang sedang aktif */
+.sidebar nav .menu.active {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.sidebar nav .menu i {
+    width: 20px;
+    text-align: center;
+    font-size: 17px;
+}

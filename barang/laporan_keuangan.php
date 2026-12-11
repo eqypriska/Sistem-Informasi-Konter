@@ -1,4 +1,3 @@
-
 <?php
 require_once "../config/koneksi.php";
 
@@ -55,7 +54,7 @@ if ($jenis === 'harian') {
     $periode = $namaBulan[$nomorBulan] . ' ' . date('Y', strtotime($awal));
 }
 
-// Mengambil ringkasan laporan keuangan
+// Mengambil ringkasan laporan keuangan dari penjualan
 $query = "SELECT
             COUNT(*) AS jumlah_transaksi,
             COALESCE(SUM(total_harga), 0) AS pendapatan,
@@ -72,6 +71,24 @@ mysqli_stmt_execute($stmt);
 $result = mysqli_stmt_get_result($stmt);
 $laporan = mysqli_fetch_assoc($result);
 
+// Menghitung modal dari barang yang keluar bukan karena penjualan
+$query_modal_keluar = "SELECT
+                         COALESCE(SUM(sk.jumlah * b.harga_beli), 0) AS total_modal_keluar
+                       FROM stok_keluar sk
+                       JOIN barang b ON sk.id_barang = b.id_barang
+                       WHERE sk.tanggal >= ? AND sk.tanggal < ?";
+
+$stmt_modal = mysqli_prepare($koneksi, $query_modal_keluar);
+
+mysqli_stmt_bind_param($stmt_modal, "ss", $awal, $akhir);
+mysqli_stmt_execute($stmt_modal);
+
+$result_modal = mysqli_stmt_get_result($stmt_modal);
+$data_modal_keluar = mysqli_fetch_assoc($result_modal);
+
+// Menambahkan modal stok keluar ke total modal
+$laporan['modal'] += $data_modal_keluar['total_modal_keluar'];
+
 // Mengambil rincian barang terjual dan stok keluar manual
 $query_detail = "SELECT
                     b.id_barang,
@@ -80,7 +97,9 @@ $query_detail = "SELECT
                     COALESCE(j.harga_jual, 0) AS harga_jual,
                     COALESCE(j.subtotal, 0) AS subtotal,
                     COALESCE(j.total_modal, 0) AS total_modal,
-                    COALESCE(k.jumlah_stok_keluar, 0) AS stok_keluar
+                    COALESCE(k.jumlah_stok_keluar, 0) AS stok_keluar,
+                    COALESCE(k.modal_keluar, 0) AS modal_keluar
+
                  FROM barang b
 
                  LEFT JOIN (
@@ -99,11 +118,14 @@ $query_detail = "SELECT
 
                  LEFT JOIN (
                     SELECT
-                        id_barang,
-                        SUM(jumlah) AS jumlah_stok_keluar
-                    FROM stok_keluar
-                    WHERE tanggal >= ? AND tanggal < ?
-                    GROUP BY id_barang
+                        sk.id_barang,
+                        SUM(sk.jumlah) AS jumlah_stok_keluar,
+                        SUM(sk.jumlah * br.harga_beli) AS modal_keluar
+                    FROM stok_keluar sk
+                    JOIN barang br
+                        ON sk.id_barang = br.id_barang
+                    WHERE sk.tanggal >= ? AND sk.tanggal < ?
+                    GROUP BY sk.id_barang
                  ) k ON b.id_barang = k.id_barang
 
                  WHERE COALESCE(j.jumlah_terjual, 0) > 0
@@ -137,8 +159,8 @@ function rupiah($angka) {
 
 <head>
     <meta charset="UTF-8">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Laporan Keuangan - EQ CELL</title>
 
     <link rel="stylesheet" href="../assets/style.css">
@@ -288,37 +310,44 @@ function rupiah($angka) {
 
 <div class="container">
 
-        <!-- SIDEBAR -->
-        <aside class="sidebar">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
 
-            <div class="logo">EQ <span>CELL.</span></div>
-            <div class="sidebar-desc">Management System</div>
+        <div class="logo">EQ <span>CELL.</span></div>
+        <div class="sidebar-desc">Management System</div>
 
-            <div class="menu-title">Menu Utama</div>
+        <div class="menu-title">Menu Utama</div>
+        
+        <nav>
+            <a href="index.php" class="menu">
+                <i class="fa-solid fa-gauge-high"></i>
+                Dashboard
+            </a>
 
-            <nav>
-                <a href="index.php" class="menu">
-                    ▦ &nbsp; Dashboard
-                </a>
+            <a href="data_barang.php" class="menu">
+                <i class="fa-solid fa-boxes-stacked"></i>
+                Data Barang
+            </a>
 
-                <a href="data_barang.php" class="menu">
-                    ▤ &nbsp; Data Barang
-                </a>
+            <a href="laporan_keuangan.php" class="menu active">
+                <i class="fa-solid fa-chart-line"></i>
+                Laporan Keuangan
+            </a>
 
-                <a href="laporan_keuangan.php" class="menu active">
-                    ▣ &nbsp; Laporan Keuangan
-                </a>
-            </nav>
+            <a href="riwayat_stok.php" class="menu">
+                <i class="fa-solid fa-clipboard-list"></i>
+                Riwayat Stok
+            </a>
+        </nav>
 
-            <div class="sidebar-footer">
-                EQ CELL<br>
-                Sistem Manajemen Toko
-            </div>
-
-        </aside>
+        <div class="sidebar-footer">
+            EQ CELL<br>
+            Sistem Manajemen Toko
+        </div>
 
     </aside>
 
+    <!-- MAIN CONTENT -->
     <main class="main-content">
 
         <div class="topbar">
@@ -330,6 +359,7 @@ function rupiah($angka) {
 
         </div>
 
+        <!-- PILIH JENIS LAPORAN -->
         <div class="report-tabs">
 
             <a href="?jenis=harian"
@@ -344,6 +374,7 @@ function rupiah($angka) {
 
         </div>
 
+        <!-- FILTER LAPORAN -->
         <div class="filter-box">
 
             <form method="GET">
@@ -384,6 +415,7 @@ function rupiah($angka) {
 
         </div>
 
+        <!-- RINGKASAN -->
         <h3>
             Ringkasan
             <?php echo htmlspecialchars($jenis === 'harian' ? 'Harian' : 'Bulanan'); ?>
@@ -413,6 +445,7 @@ function rupiah($angka) {
 
         </div>
 
+        <!-- JUMLAH TRANSAKSI -->
         <div class="report-info">
 
             <strong>Jumlah Transaksi:</strong>
@@ -422,7 +455,7 @@ function rupiah($angka) {
 
         </div>
 
-        <!-- Rincian Barang Terjual dan Stok Keluar -->
+        <!-- RINCIAN BARANG -->
         <div class="detail-box">
 
             <h3>Rincian Barang Terjual dan Stok Keluar</h3>
@@ -436,7 +469,6 @@ function rupiah($angka) {
             <table class="detail-table">
 
                 <thead>
-
                     <tr>
                         <th>No</th>
                         <th>Nama Barang</th>
@@ -446,7 +478,6 @@ function rupiah($angka) {
                         <th>Total Modal</th>
                         <th>Subtotal Pendapatan</th>
                     </tr>
-
                 </thead>
 
                 <tbody>
@@ -484,7 +515,11 @@ function rupiah($angka) {
                                 </td>
 
                                 <td>
-                                    <?php echo rupiah($detail['total_modal']); ?>
+                                    <?php
+                                    echo rupiah(
+                                        $detail['total_modal'] + $detail['modal_keluar']
+                                    );
+                                    ?>
                                 </td>
 
                                 <td>
@@ -520,6 +555,7 @@ function rupiah($angka) {
 
 <?php
 mysqli_stmt_close($stmt);
+mysqli_stmt_close($stmt_modal);
 mysqli_stmt_close($stmt_detail);
 mysqli_close($koneksi);
 ?>

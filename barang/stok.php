@@ -1,4 +1,3 @@
-
 <?php
 require_once "../config/koneksi.php";
 
@@ -29,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $keterangan = trim($_POST['keterangan'] ?? '');
 
     $harga_beli = (float) ($_POST['harga_beli'] ?? $barang['harga_beli']);
+    $harga_jual = (float) ($_POST['harga_jual'] ?? $barang['harga_jual']);
 
     if ($jumlah <= 0) {
         $pesan = "Jumlah harus lebih dari 0.";
@@ -36,8 +36,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($aksi !== 'tambah' && $aksi !== 'kurang') {
         $pesan = "Pilihan tindakan tidak valid.";
 
-    } elseif ($aksi === 'tambah' && $harga_beli < 0) {
-        $pesan = "Harga beli tidak boleh negatif.";
+    } elseif ($aksi === 'tambah' && ($harga_beli < 0 || $harga_jual < 0)) {
+    $pesan = "Harga beli dan harga jual tidak boleh negatif.";
 
     } else {
 
@@ -69,11 +69,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($aksi === 'tambah') {
 
                 $update = mysqli_prepare($koneksi,
-                    "UPDATE barang SET stok = stok + ?
-                     WHERE id_barang = ?"
+                    "UPDATE barang
+                    SET stok = stok + ?, harga_beli = ?, harga_jual = ?
+                    WHERE id_barang = ?"
                 );
 
-                mysqli_stmt_bind_param($update, "ii", $jumlah, $id);
+                mysqli_stmt_bind_param(
+                    $update,
+                    "iddi",
+                    $jumlah,
+                    $harga_beli,
+                    $harga_jual,
+                    $id
+                );
 
             } else {
 
@@ -101,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 mysqli_stmt_bind_param(
                     $insert,
-                    "iid si",
+                    "iidsi",
                     $id,
                     $jumlah,
                     $harga_beli,
@@ -256,6 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <div class="container">
 
+    <!-- SIDEBAR -->
     <aside class="sidebar">
 
         <div class="logo">EQ <span>CELL.</span></div>
@@ -264,11 +273,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <div class="menu-title">Menu Utama</div>
 
         <nav>
-            <a href="index.php" class="menu">▦ &nbsp; Dashboard</a>
-            <a href="data_barang.php" class="menu">▤ &nbsp; Data Barang</a>
-            <a href="tambah.php" class="menu">＋ &nbsp; Tambah Barang</a>
-            <a href="data_barang.php" class="menu active">⇅ &nbsp; Atur Stok</a>
+            <a href="index.php" class="menu">
+                ▦ &nbsp; Dashboard
+            </a>
+
+            <a href="data_barang.php" class="menu active">
+                ▤ &nbsp; Data Barang
+            </a>
+
+            <a href="laporan_keuangan.php" class="menu">
+                ▣ &nbsp; Laporan Keuangan
+            </a>
+
+            <a href="riwayat_stok.php" class="menu">
+                ↻ &nbsp; Riwayat Stok
+            </a>
         </nav>
+
+        <div class="sidebar-footer">
+            EQ CELL<br>
+            Sistem Manajemen Toko
+        </div>
 
     </aside>
 
@@ -294,12 +319,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="product-info">
 
                 <p>Nama Barang:
-                    <strong><?= htmlspecialchars($barang['nama_barang']) ?></strong>
+                    <strong>
+                        <?= htmlspecialchars($barang['nama_barang']) ?>
+                    </strong>
                 </p>
 
                 <p>Stok Saat Ini:
                     <strong>
-                        <?= htmlspecialchars($barang['stok']) ?>
+                        <?= (int) $barang['stok'] ?>
                         <?= htmlspecialchars($barang['satuan']) ?>
                     </strong>
                 </p>
@@ -328,23 +355,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="form-group">
                     <label>Jumlah Barang</label>
 
-                    <input type="number" name="jumlah"
-                           min="1" step="1"
-                           placeholder="Contoh: 10" required>
+                    <input type="number"
+                           name="jumlah"
+                           min="1"
+                           step="1"
+                           placeholder="Contoh: 10"
+                           required>
                 </div>
 
-                <div class="form-group" id="hargaGroup">
+                <div id="hargaGroup">
+
+                <div class="form-group">
                     <label>Harga Beli per Barang (Rp)</label>
-
                     <input type="number" name="harga_beli"
-                           min="0" step="0.01"
-                           value="<?= htmlspecialchars($barang['harga_beli']) ?>">
+                        min="0" step="1"
+                        value="<?= (int) $barang['harga_beli'] ?>">
                 </div>
+
+                <div class="form-group">
+                    <label>Harga Jual per Barang (Rp)</label>
+                    <input type="number" name="harga_jual"
+                        min="0" step="1"
+                        value="<?= (int) $barang['harga_jual'] ?>">
+                </div>
+
+            </div>
 
                 <div class="form-group">
                     <label>Keterangan</label>
 
-                    <input type="text" name="keterangan"
+                    <input type="text"
+                           name="keterangan"
                            placeholder="Contoh: Pembelian dari supplier">
                 </div>
 
@@ -371,15 +412,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <script>
 const aksi = document.getElementById('aksi');
 const hargaGroup = document.getElementById('hargaGroup');
-const hargaInput = document.querySelector('[name="harga_beli"]');
+const hargaBeli = document.querySelector('[name="harga_beli"]');
+const hargaJual = document.querySelector('[name="harga_jual"]');
 
 function aturHarga() {
     if (aksi.value === 'tambah') {
-        hargaGroup.style.display = 'flex';
-        hargaInput.required = true;
+        hargaGroup.style.display = 'block';
+        hargaBeli.required = true;
+        hargaJual.required = true;
     } else {
         hargaGroup.style.display = 'none';
-        hargaInput.required = false;
+        hargaBeli.required = false;
+        hargaJual.required = false;
     }
 }
 
